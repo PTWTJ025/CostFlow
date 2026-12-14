@@ -21,6 +21,7 @@ namespace CostFlow.Data
 
         // Stock system tables
         public DbSet<StockItem> StockItems { get; set; }
+        public DbSet<StockGroupItem> StockGroups { get; set; }
         public DbSet<ItemMapping> ItemMappings { get; set; }
         public DbSet<StockLog> StockLogs { get; set; }
 
@@ -78,6 +79,10 @@ namespace CostFlow.Data
             // Stock System Indexes
             builder.Entity<StockItem>()
                 .HasIndex(s => s.ProductCode)
+                .IsUnique();
+
+            builder.Entity<StockGroupItem>()
+                .HasIndex(g => g.Name)
                 .IsUnique();
 
             builder.Entity<ItemMapping>()

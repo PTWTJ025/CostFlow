@@ -42,6 +42,29 @@ namespace CostFlow.Models
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     }
 
+    // ตารางหมวดหมู่ / กลุ่มอะไหล่สต๊อก (รองรับเพิ่ม / แก้ไข / ลบ ผ่านหน้าเว็บ)
+    [Table("StockGroups")]
+    public class StockGroupItem
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        [MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [MaxLength(30)]
+        public string ColorKey { get; set; } = "slate";
+
+        public int DisplayOrder { get; set; } = 0;
+
+        public bool IsProtected { get; set; } = false;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+
     // ตารางสะพานแปลภาษา (ก้อน 3)
     public class ItemMapping
     {

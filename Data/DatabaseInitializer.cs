@@ -63,8 +63,11 @@ namespace CostFlow.Data
             // 9. Fix existing Category Codes
             await FixCategoryCodesAsync(db);
 
-            // 10. Auto-classify Stock Groups (วงแหวน, ตัวครอบ, ตุ๊กตา, แกนเฟือง, เฟืองขับ/ท้าย, ซุปเปอร์ลีน, พูลเลย์/สายพาน, เบ็ดเตล็ด)
+            // 10. Auto-classify Stock Groups (เฉพาะรายการที่ยังไม่มีกลุ่มอะไหล่ เพื่อไม่เขียนทับหมวดที่ผู้ใช้แก้ไข)
             await ClassifyStockGroupsAsync(db);
+
+            // 10.5 Seed default StockGroups master table (รองรับการเพิ่ม/แก้ไข/ลบหมวดหมู่แบบ Dynamic)
+            await SeedStockGroupsAsync(db);
 
             // 11. Sync Curated Stock Images and Groups from mapping JSON (81 items)
             await SyncStockImagesFromMappingJsonAsync(db, env);
@@ -168,10 +171,10 @@ namespace CostFlow.Data
                         hasChanges = true;
                     }
 
-                    // 2. Classify StockGroup into 8 standard groups using Prefix-Priority
-                    var standardGroup = DetermineStandardStockGroup(item.ProductName, item.StockGroup);
-                    if (item.StockGroup != standardGroup)
+                    // 2. Classify StockGroup เฉพาะกรณีที่ยังเป็นค่าว่าง (ไม่เขียนทับหมวดหมู่ที่ผู้ใช้กำหนดหรือสร้างใหม่)
+                    if (string.IsNullOrWhiteSpace(item.StockGroup))
                     {
+                        var standardGroup = DetermineStandardStockGroup(item.ProductName, item.StockGroup);
                         item.StockGroup = standardGroup;
                         hasChanges = true;
                     }
@@ -186,6 +189,101 @@ namespace CostFlow.Data
             catch (Exception ex)
             {
                 Console.WriteLine($"[DB Init ClassifyStockGroups Warning] {ex.Message}");
+            }
+        }
+
+        private static async Task SeedStockGroupsAsync(AppDbContext db)
+        {
+            try
+            {
+                // สำหรับ SQLite ที่มีฐานข้อมูลเดิมอยู่แล้ว ให้สร้างตาราง StockGroups เพิ่มถ้ายังไม่มี
+                if (!db.Database.IsMySql())
+                {
+                    await db.Database.ExecuteSqlRawAsync(@"
+                        CREATE TABLE IF NOT EXISTS ""StockGroups"" (
+                            ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_StockGroups"" PRIMARY KEY AUTOINCREMENT,
+                            ""Name"" TEXT NOT NULL,
+                            ""ColorKey"" TEXT NOT NULL DEFAULT 'slate',
+                            ""DisplayOrder"" INTEGER NOT NULL DEFAULT 0,
+                            ""IsProtected"" INTEGER NOT NULL DEFAULT 0,
+                            ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            ""UpdatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );");
+                    await db.Database.ExecuteSqlRawAsync(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_StockGroups_Name"" ON ""StockGroups"" (""Name"");");
+                }
+
+                var hasAny = await db.StockGroups.AnyAsync();
+                var now = DateTime.UtcNow;
+
+                if (!hasAny)
+                {
+                    var defaults = new List<StockGroupItem>
+                    {
+                        new() { Name = "วงแหวน", ColorKey = "blue", DisplayOrder = 1, IsProtected = false, CreatedAt = now, UpdatedAt = now },
+                        new() { Name = "ตัวครอบ", ColorKey = "teal", DisplayOrder = 2, IsProtected = false, CreatedAt = now, UpdatedAt = now },
+                        new() { Name = "ตุ๊กตา", ColorKey = "amber", DisplayOrder = 3, IsProtected = false, CreatedAt = now, UpdatedAt = now },
+                        new() { Name = "แกนเฟือง", ColorKey = "indigo", DisplayOrder = 4, IsProtected = false, CreatedAt = now, UpdatedAt = now },
+                        new() { Name = "เฟืองขับ/ท้าย", ColorKey = "purple", DisplayOrder = 5, IsProtected = false, CreatedAt = now, UpdatedAt = now },
+                        new() { Name = "ซุปเปอร์ลีน", ColorKey = "emerald", DisplayOrder = 6, IsProtected = false, CreatedAt = now, UpdatedAt = now },
+                        new() { Name = "พูลเลย์/สายพาน", ColorKey = "rose", DisplayOrder = 7, IsProtected = false, CreatedAt = now, UpdatedAt = now },
+                        new() { Name = "เบ็ดเตล็ด", ColorKey = "slate", DisplayOrder = 999, IsProtected = true, CreatedAt = now, UpdatedAt = now }
+                    };
+
+                    // เผื่อมีชื่อกลุ่มอะไหล่อื่นที่บันทึกอยู่ใน StockItems แล้ว ให้รวมเข้ามาด้วย
+                    var existingItemGroups = await db.StockItems
+                        .Where(s => s.StockGroup != null && s.StockGroup.Trim() != "")
+                        .Select(s => s.StockGroup!.Trim())
+                        .Distinct()
+                        .ToListAsync();
+
+                    int nextOrder = 8;
+                    foreach (var grpName in existingItemGroups)
+                    {
+                        if (!defaults.Any(d => string.Equals(d.Name, grpName, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            defaults.Add(new StockGroupItem
+                            {
+                                Name = grpName,
+                                ColorKey = "slate",
+                                DisplayOrder = nextOrder++,
+                                IsProtected = false,
+                                CreatedAt = now,
+                                UpdatedAt = now
+                            });
+                        }
+                    }
+
+                    await db.StockGroups.AddRangeAsync(defaults);
+                    await db.SaveChangesAsync();
+                    Console.WriteLine($"[DB Init] Seeded {defaults.Count} stock groups into StockGroups table.");
+                }
+                else
+                {
+                    // รับประกันว่ามีหมวดค่าเริ่มต้น "เบ็ดเตล็ด" อยู่เสมอ
+                    var misc = await db.StockGroups.FirstOrDefaultAsync(g => g.Name == "เบ็ดเตล็ด");
+                    if (misc == null)
+                    {
+                        db.StockGroups.Add(new StockGroupItem
+                        {
+                            Name = "เบ็ดเตล็ด",
+                            ColorKey = "slate",
+                            DisplayOrder = 999,
+                            IsProtected = true,
+                            CreatedAt = now,
+                            UpdatedAt = now
+                        });
+                        await db.SaveChangesAsync();
+                    }
+                    else if (!misc.IsProtected)
+                    {
+                        misc.IsProtected = true;
+                        await db.SaveChangesAsync();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DB Init SeedStockGroups Warning] {ex.Message}");
             }
         }
 
@@ -261,7 +359,7 @@ namespace CostFlow.Data
                             item.FilePath = m.ImageUrl;
                             changed = true;
                         }
-                        if (!string.IsNullOrEmpty(m.StockGroup))
+                        if (string.IsNullOrWhiteSpace(item.StockGroup) && !string.IsNullOrEmpty(m.StockGroup))
                         {
                             var targetGroup = StandardMechanicalStockGroups.Contains(m.StockGroup)
                                 ? m.StockGroup
@@ -493,6 +591,18 @@ namespace CostFlow.Data
                     `UpdatedAt` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
                     PRIMARY KEY (`Id`),
                     UNIQUE KEY `IX_StockItems_ProductCode` (`ProductCode`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
+
+                @"CREATE TABLE IF NOT EXISTS `StockGroups` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `Name` varchar(100) NOT NULL,
+                    `ColorKey` varchar(30) NOT NULL DEFAULT 'slate',
+                    `DisplayOrder` int NOT NULL DEFAULT 0,
+                    `IsProtected` tinyint(1) NOT NULL DEFAULT 0,
+                    `CreatedAt` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+                    `UpdatedAt` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+                    PRIMARY KEY (`Id`),
+                    UNIQUE KEY `IX_StockGroups_Name` (`Name`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
                 @"CREATE TABLE IF NOT EXISTS `ItemMappings` (

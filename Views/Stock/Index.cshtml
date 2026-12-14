@@ -8,11 +8,35 @@
                    userName.Equals("DEV01", StringComparison.OrdinalIgnoreCase) ||
                    userName.Equals("STAFF01", StringComparison.OrdinalIgnoreCase);
 
+    var stockGroups = (ViewBag.StockGroups as List<CostFlow.Models.StockGroupItem>) ?? new List<CostFlow.Models.StockGroupItem>();
+    if (!stockGroups.Any())
+    {
+        stockGroups = new List<CostFlow.Models.StockGroupItem>
+        {
+            new() { Name = "วงแหวน", ColorKey = "blue", DisplayOrder = 1 },
+            new() { Name = "ตัวครอบ", ColorKey = "teal", DisplayOrder = 2 },
+            new() { Name = "ตุ๊กตา", ColorKey = "amber", DisplayOrder = 3 },
+            new() { Name = "แกนเฟือง", ColorKey = "indigo", DisplayOrder = 4 },
+            new() { Name = "เฟืองขับ/ท้าย", ColorKey = "purple", DisplayOrder = 5 },
+            new() { Name = "ซุปเปอร์ลีน", ColorKey = "emerald", DisplayOrder = 6 },
+            new() { Name = "พูลเลย์/สายพาน", ColorKey = "rose", DisplayOrder = 7 },
+            new() { Name = "เบ็ดเตล็ด", ColorKey = "slate", DisplayOrder = 999, IsProtected = true }
+        };
+    }
+
+    var groupColorMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var sg in stockGroups)
+    {
+        if (!string.IsNullOrWhiteSpace(sg.Name) && !groupColorMap.ContainsKey(sg.Name.Trim()))
+        {
+            groupColorMap[sg.Name.Trim()] = string.IsNullOrWhiteSpace(sg.ColorKey) ? "slate" : sg.ColorKey.Trim().ToLowerInvariant();
+        }
+    }
+
     string NormalizeStockGroup(string? rawGroup, string? productName)
     {
         var grp = (rawGroup ?? "").Trim();
-        if (grp == "วงแหวน" || grp == "ตัวครอบ" || grp == "ตุ๊กตา" || grp == "แกนเฟือง" ||
-            grp == "เฟืองขับ/ท้าย" || grp == "ซุปเปอร์ลีน" || grp == "พูลเลย์/สายพาน" || grp == "เบ็ดเตล็ด")
+        if (!string.IsNullOrEmpty(grp))
         {
             return grp;
         }
@@ -26,83 +50,76 @@
         if (System.Text.RegularExpressions.Regex.IsMatch(name, @"(ซุปเปอร์ลีน|ชุบเปอร์ลีน|ชุเปอร์ลีน)")) return "ซุปเปอร์ลีน";
         if (System.Text.RegularExpressions.Regex.IsMatch(name, @"^(เฟือง|เฟีอง|เฟิอง)")) return "เฟืองขับ/ท้าย";
 
-        if (grp.Contains("ตุ๊กตา")) return "ตุ๊กตา";
-        if (grp.Contains("วงแหวน")) return "วงแหวน";
-        if (grp.Contains("ตัวครอบ")) return "ตัวครอบ";
-        if (grp.Contains("แกนเฟือง")) return "แกนเฟือง";
-        if (grp.Contains("ซุปเปอร์ลีน")) return "ซุปเปอร์ลีน";
-        if (grp.Contains("พูลเลย์") || grp.Contains("สายพาน")) return "พูลเลย์/สายพาน";
-        if (grp.Contains("เฟือง")) return "เฟืองขับ/ท้าย";
-
         return "เบ็ดเตล็ด";
     }
 
-    (string badgeBg, string chipIdle, string chipActive, string chipDot, string badgeActive) GetCategoryTheme(string? group) => (group ?? "").Trim() switch
+    string ResolveColorHex(string? colorKey)
     {
-        "วงแหวน" => (
-            "bg-blue-600/95 text-white border border-blue-400/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-blue-700 bg-white border-blue-600 font-semibold",
-            "bg-blue-500",
-            "bg-blue-50 text-blue-700 font-semibold"
-        ),
-        "ตัวครอบ" => (
-            "bg-teal-600/95 text-white border border-teal-400/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-teal-700 bg-white border-teal-600 font-semibold",
-            "bg-teal-500",
-            "bg-teal-50 text-teal-700 font-semibold"
-        ),
-        "ตุ๊กตา" => (
-            "bg-amber-600/95 text-white border border-amber-400/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-amber-800 bg-white border-amber-600 font-semibold",
-            "bg-amber-500",
-            "bg-amber-50 text-amber-800 font-semibold"
-        ),
-        "แกนเฟือง" => (
-            "bg-indigo-600/95 text-white border border-indigo-400/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-indigo-700 bg-white border-indigo-600 font-semibold",
-            "bg-indigo-500",
-            "bg-indigo-50 text-indigo-700 font-semibold"
-        ),
-        "เฟืองขับ/ท้าย" => (
-            "bg-purple-600/95 text-white border border-purple-400/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-purple-700 bg-white border-purple-600 font-semibold",
-            "bg-purple-500",
-            "bg-purple-50 text-purple-700 font-semibold"
-        ),
-        "ซุปเปอร์ลีน" => (
-            "bg-emerald-600/95 text-white border border-emerald-400/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-emerald-700 bg-white border-emerald-600 font-semibold",
-            "bg-emerald-500",
-            "bg-emerald-50 text-emerald-700 font-semibold"
-        ),
-        "พูลเลย์/สายพาน" => (
-            "bg-rose-600/95 text-white border border-rose-400/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-rose-700 bg-white border-rose-600 font-semibold",
-            "bg-rose-500",
-            "bg-rose-50 text-rose-700 font-semibold"
-        ),
-        "เบ็ดเตล็ด" => (
-            "bg-slate-700/95 text-white border border-slate-500/30",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-slate-700 bg-white border-slate-600 font-semibold",
-            "bg-slate-500",
-            "bg-slate-100 text-slate-700 font-semibold"
-        ),
-        _ => (
-            "bg-slate-800/90 text-white border border-white/15",
-            "text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium",
-            "text-slate-800 bg-white border-slate-800 font-semibold",
-            "bg-slate-400",
-            "bg-slate-100 text-slate-800 font-semibold"
-        )
-    };
+        var key = (colorKey ?? "").Trim().ToLowerInvariant();
+        if (System.Text.RegularExpressions.Regex.IsMatch(key, "^#[0-9a-f]{6}$"))
+        {
+            return key;
+        }
+        return key switch
+        {
+            "blue" => "#2563eb",
+            "teal" => "#0d9488",
+            "amber" => "#d97706",
+            "indigo" => "#4f46e5",
+            "purple" => "#9333ea",
+            "emerald" => "#059669",
+            "rose" => "#e11d48",
+            "orange" => "#ea580c",
+            "cyan" => "#0891b2",
+            "slate" => "#475569",
+            _ => "#475569"
+        };
+    }
+
+    (string hex, string badgeStyle, string chipColor, string chipText, string chipTint) GetColorTokens(string? colorKey)
+    {
+        var hex = ResolveColorHex(colorKey);
+        int r = Convert.ToInt32(hex.Substring(1, 2), 16);
+        int g = Convert.ToInt32(hex.Substring(3, 2), 16);
+        int b = Convert.ToInt32(hex.Substring(5, 2), 16);
+
+        double lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        // Card badge: auto-contrast text (dark text on pastel/light shades, white on medium/deep shades)
+        string badgeTextColor = lum > 165 ? "#0f172a" : "#ffffff";
+        string badgeBorder = lum > 165 ? "rgba(15, 23, 42, 0.16)" : "rgba(255, 255, 255, 0.22)";
+        string badgeStyle = $"background-color: {hex}; color: {badgeTextColor}; border: 1px solid {badgeBorder};";
+
+        // Active chip border & text on white background: darken pale pastels slightly for clear readability
+        string chipText;
+        string chipColor;
+        if (lum > 175)
+        {
+            int dr = Math.Max(0, (int)(r * 0.56));
+            int dg = Math.Max(0, (int)(g * 0.56));
+            int db = Math.Max(0, (int)(b * 0.56));
+            chipText = $"#{dr:x2}{dg:x2}{db:x2}";
+            int br = Math.Max(0, (int)(r * 0.72));
+            int bg = Math.Max(0, (int)(g * 0.72));
+            int bb = Math.Max(0, (int)(b * 0.72));
+            chipColor = $"#{br:x2}{bg:x2}{bb:x2}";
+        }
+        else
+        {
+            chipText = hex;
+            chipColor = hex;
+        }
+
+        string chipTint = $"rgba({r}, {g}, {b}, 0.14)";
+        return (hex, badgeStyle, chipColor, chipText, chipTint);
+    }
+
+    (string hex, string badgeStyle, string chipColor, string chipText, string chipTint) GetCategoryTokens(string? group)
+    {
+        var grp = (group ?? "").Trim();
+        var colorKey = groupColorMap.TryGetValue(grp, out var ck) ? ck : "slate";
+        return GetColorTokens(colorKey);
+    }
 }
 
 <style>
@@ -358,12 +375,87 @@
         #mobileFocusedRibbon {
             display: none !important;
         }
+        #mainCategoryRibbonWrapper,
         #mainCategoryRibbon {
             display: flex !important;
         }
     }
 
-    /* Horizontal Category Chips Ribbon */
+    /* Horizontal Category Chips Ribbon (Mobile Touch + iPad + PC Mouse/Wheel/Arrows) */
+    #mainCategoryRibbon {
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x;
+        overscroll-behavior-x: contain;
+    }
+    #mainCategoryRibbon.is-scrollable {
+        cursor: grab;
+    }
+    #mainCategoryRibbon.is-dragging {
+        cursor: grabbing !important;
+        scroll-behavior: auto !important;
+        user-select: none;
+    }
+    .ribbon-scroll-fade {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 44px;
+        display: flex;
+        align-items: center;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.16s ease;
+        z-index: 6;
+    }
+    .ribbon-scroll-fade.is-visible {
+        opacity: 1;
+    }
+    .ribbon-scroll-fade-left {
+        left: 0;
+        justify-content: flex-start;
+        background: linear-gradient(to right, #ffffff 55%, rgba(255, 255, 255, 0));
+    }
+    .ribbon-scroll-fade-right {
+        right: 0;
+        justify-content: flex-end;
+        background: linear-gradient(to left, #ffffff 55%, rgba(255, 255, 255, 0));
+    }
+    .ribbon-scroll-btn {
+        pointer-events: auto;
+        width: 26px;
+        height: 26px;
+        border-radius: 9999px;
+        background-color: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+        cursor: pointer;
+        transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .ribbon-scroll-fade.is-visible .ribbon-scroll-btn {
+        display: none;
+    }
+    @@media (min-width: 768px) {
+        .ribbon-scroll-fade.is-visible .ribbon-scroll-btn {
+            display: inline-flex;
+        }
+    }
+    .ribbon-scroll-btn:hover {
+        background-color: #f8fafc;
+        color: #00288e;
+        border-color: #94a3b8;
+    }
+    .ribbon-scroll-btn:active {
+        transform: scale(0.94);
+    }
+    @@media (max-width: 767.98px) {
+        .ribbon-scroll-fade {
+            width: 28px;
+        }
+    }
     .no-scrollbar::-webkit-scrollbar {
         display: none;
     }
@@ -374,10 +466,34 @@
     .category-chip {
         border-width: 1px;
         border-style: solid;
+        border-color: #e2e8f0;
+        background-color: #ffffff;
+        color: #475569;
+        font-weight: 500;
         user-select: none;
         flex-shrink: 0;
         -webkit-tap-highlight-color: transparent;
-        transition: transform 0.08s ease;
+        transition: transform 0.08s ease, border-color 0.12s ease, background-color 0.12s ease;
+    }
+    .category-chip:hover:not(.active-chip) {
+        background-color: #f8fafc;
+        border-color: #cbd5e1;
+    }
+    .category-chip.active-chip {
+        color: var(--cat-text, #1d4ed8) !important;
+        border-color: var(--cat-color, #2563eb) !important;
+        background-color: #ffffff !important;
+        font-weight: 600 !important;
+    }
+    .category-chip .chip-count {
+        background-color: #f1f5f9;
+        color: #64748b;
+        font-weight: 500;
+    }
+    .category-chip.active-chip .chip-count {
+        background-color: var(--cat-tint, rgba(37, 99, 235, 0.12)) !important;
+        color: var(--cat-text, #1d4ed8) !important;
+        font-weight: 600 !important;
     }
     .category-chip:active {
         transform: scale(0.97);
@@ -430,43 +546,69 @@
 
         <!-- Horizontal Category Filter Ribbon (One-touch Instant Filter for Mobile & Desktop) -->
         @{
-            var standardGroupList = new[] { "วงแหวน", "ตัวครอบ", "ตุ๊กตา", "แกนเฟือง", "เฟืองขับ/ท้าย", "ซุปเปอร์ลีน", "พูลเลย์/สายพาน", "เบ็ดเตล็ด" };
             var totalAllStockCount = Model.Count();
         }
         <div class="category-ribbon-wrapper bg-white border-b border-slate-200/80 px-3 md:px-4 py-2.5">
             <div class="flex items-center justify-between gap-2.5">
-                <!-- Main Category Chips Ribbon -->
-                <div id="mainCategoryRibbon" class="category-ribbon flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-1 min-w-0">
-                    <button type="button" 
-                            onclick="filterStockByGroup('ALL', this)" 
-                            class="category-chip active-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap cursor-pointer text-blue-600 bg-white border-blue-600"
-                            data-group="ALL"
-                            data-idle-class="text-slate-600 bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 font-medium"
-                            data-active-class="text-blue-600 bg-white border-blue-600 font-semibold"
-                            data-badge-active="bg-blue-50 text-blue-600 font-semibold">
-                        <span>ทั้งหมด</span>
-                        <span class="chip-count px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-600 shrink-0">@totalAllStockCount</span>
-                    </button>
-                    @foreach (var grp in standardGroupList)
-                    {
-                        var count = Model.Count(i => NormalizeStockGroup(i.StockGroup, i.ProductName) == grp);
-                        var theme = GetCategoryTheme(grp);
-                        <button type="button" 
-                                onclick="filterStockByGroup('@grp', this)" 
-                                class="category-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium @theme.chipIdle whitespace-nowrap cursor-pointer"
-                                data-group="@grp"
-                                data-idle-class="@theme.chipIdle"
-                                data-active-class="@theme.chipActive"
-                                data-badge-active="@theme.badgeActive">
-                            <span class="w-1.5 h-1.5 rounded-full @theme.chipDot shrink-0"></span>
-                            <span>@grp</span>
-                            <span class="chip-count px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-500 shrink-0">@count</span>
+                <!-- Main Category Chips Ribbon (Scrollable on Mobile Touch, iPad & PC with Edge Fades + Arrows) -->
+                <div id="mainCategoryRibbonWrapper" class="relative flex items-center flex-1 min-w-0">
+                    <!-- Left edge fade & scroll arrow (PC / iPad) -->
+                    <div id="ribbonFadeLeft" class="ribbon-scroll-fade ribbon-scroll-fade-left">
+                        <button type="button"
+                                onclick="scrollCategoryRibbon(-180)"
+                                class="ribbon-scroll-btn"
+                                title="เลื่อนดูหมวดหมู่ด้านซ้าย"
+                                aria-label="เลื่อนซ้าย">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                            </svg>
                         </button>
-                    }
+                    </div>
+
+                    <div id="mainCategoryRibbon" class="category-ribbon flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5">
+                        <button type="button" 
+                                onclick="filterStockByGroup('ALL', this)" 
+                                class="category-chip active-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs whitespace-nowrap cursor-pointer"
+                                data-group="ALL"
+                                data-dot-color="#2563eb"
+                                style="--cat-color: #2563eb; --cat-text: #1d4ed8; --cat-tint: rgba(37, 99, 235, 0.12);">
+                            <span>ทั้งหมด</span>
+                            <span class="chip-count px-1.5 py-0.5 rounded-full text-[10px] shrink-0">@totalAllStockCount</span>
+                        </button>
+                        @foreach (var grpObj in stockGroups)
+                        {
+                            var grp = grpObj.Name;
+                            var count = Model.Count(i => string.Equals(NormalizeStockGroup(i.StockGroup, i.ProductName), grp, StringComparison.OrdinalIgnoreCase));
+                            var tokens = GetColorTokens(grpObj.ColorKey);
+                            <button type="button" 
+                                    onclick="filterStockByGroup(this.dataset.group, this)" 
+                                    class="category-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs whitespace-nowrap cursor-pointer"
+                                    data-group="@grp"
+                                    data-dot-color="@tokens.hex"
+                                    style="--cat-color: @tokens.chipColor; --cat-text: @tokens.chipText; --cat-tint: @tokens.chipTint;">
+                                <span class="w-2 h-2 rounded-full shrink-0" style="background-color: @tokens.hex; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);"></span>
+                                <span>@grp</span>
+                                <span class="chip-count px-1.5 py-0.5 rounded-full text-[10px] shrink-0">@count</span>
+                            </button>
+                        }
+                    </div>
+
+                    <!-- Right edge fade & scroll arrow (PC / iPad) -->
+                    <div id="ribbonFadeRight" class="ribbon-scroll-fade ribbon-scroll-fade-right">
+                        <button type="button"
+                                onclick="scrollCategoryRibbon(180)"
+                                class="ribbon-scroll-btn"
+                                title="เลื่อนดูหมวดหมู่เพิ่มเติมด้านขวา"
+                                aria-label="เลื่อนขวา">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Mobile Focused Ribbon (Shown on mobile when a group is selected) -->
-                <div id="mobileFocusedRibbon" class="hidden w-full items-center justify-between gap-2 md:hidden">
+                <div id="mobileFocusedRibbon" class="hidden flex-1 min-w-0 items-center justify-between gap-2 md:hidden">
                     <!-- Left: Sub-filter dropdown -->
                     <div class="flex-1 min-w-0">
                         <select id="mobileSubGroupSelect" 
@@ -502,6 +644,19 @@
                         <i data-lucide="x" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
+
+                @if (isAdmin)
+                {
+                    <!-- Manage Stock Categories Trigger -->
+                    <button type="button"
+                            id="btnManageStockGroups"
+                            onclick="openManageGroupsModal()"
+                            class="shrink-0 inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-semibold text-slate-600 hover:text-primary bg-white hover:bg-slate-50 border border-slate-200 hover:border-primary/40 transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+                            title="เพิ่ม แก้ไข หรือลบหมวดหมู่สต๊อก">
+                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span class="hidden sm:inline">จัดการหมวดหมู่</span>
+                    </button>
+                }
             </div>
         </div>
 
@@ -553,7 +708,7 @@
                                  loading="lazy"
                                  onload="this.classList.add('loaded'); if(this.parentElement) this.parentElement.classList.add('loaded');"
                                  onerror="this.onerror=null; this.src='@groupPlaceholder'; this.classList.add('loaded'); if(this.parentElement) this.parentElement.classList.add('loaded');"
-                                 onclick="openStockImageZoomModal('@imageUrl', '@item.ProductCode', '@(item.ProductName.Replace("'", "\\'"))', '@itemNormalizedGroup')"
+                                 onclick="openStockImageZoomModal('@imageUrl', '@item.ProductCode', '@(item.ProductName.Replace("'", "\\'"))', '@(itemNormalizedGroup.Replace("'", "\\'"))')"
                                  class="stock-card-img cursor-zoom-in" />
                             
                             <!-- Status Badge overlaid top-right -->
@@ -581,10 +736,10 @@
                             <!-- Category Group Badge overlaid bottom-left (Color-coded to match category) -->
                             @{
                                 var cardGroup = itemNormalizedGroup;
-                                var cardTheme = GetCategoryTheme(cardGroup);
+                                var cardTokens = GetCategoryTokens(cardGroup);
                             }
                             <div class="stock-badge-bottom-left" style="position: absolute; bottom: 8px; left: 8px; z-index: 5;">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold @cardTheme.badgeBg backdrop-blur-xs shadow-2xs">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold backdrop-blur-xs shadow-2xs" style="@cardTokens.badgeStyle">
                                     @cardGroup
                                 </span>
                             </div>
@@ -742,14 +897,17 @@
                             กลุ่มอะไหล่ <span class="text-red-500">*</span>
                         </label>
                         <select id="modalStockGroup" required onchange="onAddStockGroupChange(this.value)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors cursor-pointer">
-                            <option value="วงแหวน">วงแหวน</option>
-                            <option value="ตัวครอบ">ตัวครอบ</option>
-                            <option value="ตุ๊กตา">ตุ๊กตา</option>
-                            <option value="แกนเฟือง">แกนเฟือง</option>
-                            <option value="เฟืองขับ/ท้าย">เฟืองขับ/ท้าย</option>
-                            <option value="ซุปเปอร์ลีน">ซุปเปอร์ลีน</option>
-                            <option value="พูลเลย์/สายพาน">พูลเลย์/สายพาน</option>
-                            <option value="เบ็ดเตล็ด" selected>เบ็ดเตล็ด</option>
+                            @foreach (var grpObj in stockGroups)
+                            {
+                                if (grpObj.Name == "เบ็ดเตล็ด")
+                                {
+                                    <option value="@grpObj.Name" selected>@grpObj.Name</option>
+                                }
+                                else
+                                {
+                                    <option value="@grpObj.Name">@grpObj.Name</option>
+                                }
+                            }
                         </select>
                     </div>
                     <div>
@@ -887,14 +1045,10 @@
                             กลุ่มอะไหล่ <span class="text-red-500">*</span>
                         </label>
                         <select id="editStockGroup" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors cursor-pointer">
-                            <option value="วงแหวน">วงแหวน</option>
-                            <option value="ตัวครอบ">ตัวครอบ</option>
-                            <option value="ตุ๊กตา">ตุ๊กตา</option>
-                            <option value="แกนเฟือง">แกนเฟือง</option>
-                            <option value="เฟืองขับ/ท้าย">เฟืองขับ/ท้าย</option>
-                            <option value="ซุปเปอร์ลีน">ซุปเปอร์ลีน</option>
-                            <option value="พูลเลย์/สายพาน">พูลเลย์/สายพาน</option>
-                            <option value="เบ็ดเตล็ด">เบ็ดเตล็ด</option>
+                            @foreach (var grpObj in stockGroups)
+                            {
+                                <option value="@grpObj.Name">@grpObj.Name</option>
+                            }
                         </select>
                     </div>
                     <div>
@@ -1286,6 +1440,92 @@
         </div>
     </div>
 
+    <!-- Modal จัดการหมวดหมู่ / กลุ่มอะไหล่ (เพิ่ม / แก้ไข / ลบ แบบ Dynamic) -->
+    @if (isAdmin)
+    {
+        <div id="manageStockGroupsModal" class="smooth-modal fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-3 sm:p-4 hidden" onclick="if(event.target===this) closeManageGroupsModal()">
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-lg border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
+                <!-- Modal Header -->
+                <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">จัดการหมวดหมู่สต๊อก</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">เพิ่ม เปลี่ยนชื่อ หรือลบหมวดหมู่ (ระบบสุ่มสีป้ายให้อัตโนมัติ)</p>
+                    </div>
+                    <button type="button" onclick="closeManageGroupsModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-md hover:bg-slate-100 transition-colors cursor-pointer shrink-0" title="ปิด (Esc)">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Add New Group Form (Surface tint, no nested box) -->
+                <form id="addStockGroupForm" onsubmit="submitAddStockGroup(event)" class="px-4 sm:px-5 py-4 bg-slate-50/70 border-b border-slate-200/80 space-y-2.5 shrink-0">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input type="text"
+                               id="newStockGroupNameInput"
+                               maxlength="100"
+                               placeholder="ชื่อหมวดหมู่ใหม่ เช่น ลูกปืน, มอเตอร์, น็อต/สกรู..."
+                               oninput="hideManageGroupsError()"
+                               class="flex-1 min-w-0 h-10 sm:h-9 px-3 bg-white border border-slate-300 rounded-md text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors disabled:bg-slate-100 disabled:text-slate-400" />
+                        <button type="submit"
+                                id="btnAddStockGroup"
+                                class="h-10 sm:h-9 px-4 bg-primary hover:bg-primary/90 disabled:opacity-75 disabled:cursor-wait text-white rounded-md text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs min-w-[116px]">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>เพิ่มหมวดหมู่</span>
+                        </button>
+                    </div>
+
+                    <!-- Inline Validation / Error Text -->
+                    <div id="manageGroupsError" class="hidden items-center gap-1.5 text-xs font-medium text-red-600 mt-2" style="margin-top: 8px;">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                        </svg>
+                        <span id="manageGroupsErrorText"></span>
+                    </div>
+                </form>
+
+                <!-- Existing Groups List (Clean-Craft divide-y) -->
+                <div class="overflow-y-auto flex-1 min-h-[180px]">
+                    <!-- Loading Skeleton -->
+                    <div id="manageGroupsLoading" class="hidden divide-y divide-slate-100">
+                        <div class="px-5 py-3.5 flex items-center justify-between gap-3 animate-pulse">
+                            <div class="flex items-center gap-2.5 flex-1"><div class="w-2 h-2 rounded-full bg-slate-200"></div><div class="h-3.5 bg-slate-200 rounded w-32"></div></div>
+                            <div class="h-6 bg-slate-200 rounded w-16"></div>
+                        </div>
+                        <div class="px-5 py-3.5 flex items-center justify-between gap-3 animate-pulse">
+                            <div class="flex items-center gap-2.5 flex-1"><div class="w-2 h-2 rounded-full bg-slate-200"></div><div class="h-3.5 bg-slate-200 rounded w-28"></div></div>
+                            <div class="h-6 bg-slate-200 rounded w-16"></div>
+                        </div>
+                        <div class="px-5 py-3.5 flex items-center justify-between gap-3 animate-pulse">
+                            <div class="flex items-center gap-2.5 flex-1"><div class="w-2 h-2 rounded-full bg-slate-200"></div><div class="h-3.5 bg-slate-200 rounded w-36"></div></div>
+                            <div class="h-6 bg-slate-200 rounded w-16"></div>
+                        </div>
+                    </div>
+
+                    <!-- Fetch Error State -->
+                    <div id="manageGroupsFetchError" class="hidden py-10 px-5 text-center space-y-2.5">
+                        <p class="text-sm font-medium text-slate-700">ไม่สามารถโหลดรายการหมวดหมู่ได้</p>
+                        <button type="button" onclick="loadManageGroupsList()" class="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 rounded-md text-xs font-semibold text-slate-700 cursor-pointer">
+                            ลองใหม่อีกครั้ง
+                        </button>
+                    </div>
+
+                    <!-- Groups List Container -->
+                    <div id="manageGroupsList" class="divide-y divide-slate-100"></div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3 flex-wrap shrink-0">
+                    <span class="text-[11px] text-slate-500">หากลบหมวดที่มีสินค้า ระบบจะย้ายสินค้าไปที่ <b>เบ็ดเตล็ด</b> ให้อัตโนมัติ</span>
+                    <button type="button"
+                            id="btnCloseManageGroupsModal"
+                            onclick="closeManageGroupsModal()"
+                            class="px-4 py-1.5 bg-white border border-slate-300 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer inline-flex items-center gap-1.5">
+                        <span>ปิด</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
 @section Scripts {
     <script>
         const isAdminUser = @(isAdmin ? "true" : "false");
@@ -1323,8 +1563,595 @@
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
                 closeStockImageZoomModal();
+                const manageModal = document.getElementById('manageStockGroupsModal');
+                if (manageModal && !manageModal.classList.contains('hidden')) {
+                    closeManageGroupsModal();
+                }
             }
         });
+
+        // =========================================================================
+        // ระบบจัดการหมวดหมู่สต๊อกแบบ Dynamic (เพิ่ม / แก้ไข / ลบ + สุ่มสีอัตโนมัติ)
+        // =========================================================================
+        const LEGACY_COLOR_HEX_MAP = {
+            blue: '#2563eb',
+            teal: '#0d9488',
+            amber: '#d97706',
+            indigo: '#4f46e5',
+            purple: '#9333ea',
+            emerald: '#059669',
+            rose: '#e11d48',
+            orange: '#ea580c',
+            cyan: '#0891b2',
+            slate: '#475569'
+        };
+
+        let manageGroupsCache = [];
+        let editingStockGroupId = null;
+        let editingStockGroupName = '';
+        let hasStockGroupChanges = false;
+
+        function escapeGroupHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getGroupColorHex(colorKey) {
+            const key = String(colorKey || '').trim().toLowerCase();
+            if (/^#[0-9a-f]{6}$/.test(key)) return key;
+            return LEGACY_COLOR_HEX_MAP[key] || '#475569';
+        }
+
+        function showManageGroupsError(msg) {
+            const el = document.getElementById('manageGroupsError');
+            const textEl = document.getElementById('manageGroupsErrorText');
+            if (!el) return;
+            if (textEl) textEl.textContent = msg;
+            else el.textContent = msg;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function hideManageGroupsError() {
+            const el = document.getElementById('manageGroupsError');
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function openManageGroupsModal() {
+            const modal = document.getElementById('manageStockGroupsModal');
+            if (!modal) return;
+            hasStockGroupChanges = false;
+            editingStockGroupId = null;
+            const input = document.getElementById('newStockGroupNameInput');
+            if (input) input.value = '';
+            hideManageGroupsError();
+            modal.classList.remove('hidden');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+            loadManageGroupsList();
+            setTimeout(() => {
+                document.getElementById('newStockGroupNameInput')?.focus();
+            }, 60);
+        }
+
+        function closeManageGroupsModal() {
+            if (hasStockGroupChanges) {
+                hasStockGroupChanges = false;
+                const closeBtn = document.getElementById('btnCloseManageGroupsModal');
+                if (closeBtn) {
+                    closeBtn.disabled = true;
+                    closeBtn.innerHTML = `<span class="inline-block w-3 h-3 border-2 border-slate-500 border-t-transparent rounded-full animate-spin shrink-0"></span><span>กำลังอัปเดตหน้า...</span>`;
+                }
+                window.location.reload();
+                return;
+            }
+            const modal = document.getElementById('manageStockGroupsModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function loadManageGroupsList() {
+            const listEl = document.getElementById('manageGroupsList');
+            const loadingEl = document.getElementById('manageGroupsLoading');
+            const errEl = document.getElementById('manageGroupsFetchError');
+            if (!listEl) return;
+
+            listEl.innerHTML = '';
+            if (errEl) errEl.classList.add('hidden');
+            if (loadingEl) loadingEl.classList.remove('hidden');
+
+            try {
+                const resp = await fetch('/Stock/GetStockGroups');
+                const data = await resp.json();
+                if (loadingEl) loadingEl.classList.add('hidden');
+
+                if (data.success && Array.isArray(data.groups)) {
+                    manageGroupsCache = data.groups;
+                    renderManageGroupsList();
+                } else {
+                    if (errEl) errEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('loadManageGroupsList error:', err);
+                if (loadingEl) loadingEl.classList.add('hidden');
+                if (errEl) errEl.classList.remove('hidden');
+            }
+        }
+
+        function renderManageGroupsList(highlightGroupId = null) {
+            const listEl = document.getElementById('manageGroupsList');
+            if (!listEl) return;
+
+            if (!manageGroupsCache.length) {
+                listEl.innerHTML = `<div class="py-10 px-5 text-center text-xs text-slate-400">ยังไม่มีหมวดหมู่สินค้า กรุณาเพิ่มหมวดหมู่ใหม่ด้านบน</div>`;
+                return;
+            }
+
+            listEl.innerHTML = manageGroupsCache.map(g => {
+                const safeName = escapeGroupHtml(g.name);
+                const hex = getGroupColorHex(g.colorKey);
+                const isEditing = editingStockGroupId === g.id;
+
+                if (isEditing && !g.isProtected) {
+                    const safeEditingName = escapeGroupHtml(editingStockGroupName);
+                    return `
+                        <div class="px-4 sm:px-5 py-3 bg-blue-50/40" data-group-row-id="${g.id}">
+                            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                                <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${hex}; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);"></span>
+                                <input type="text"
+                                       id="editGroupNameInput_${g.id}"
+                                       value="${safeEditingName}"
+                                       maxlength="100"
+                                       oninput="editingStockGroupName = this.value; hideManageGroupsError();"
+                                       onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditStockGroupRow(${g.id});}else if(event.key==='Escape'){event.stopPropagation();cancelEditStockGroupRow();}"
+                                       class="flex-1 min-w-[140px] h-9 sm:h-8 px-2.5 bg-white text-slate-800 border border-slate-300 rounded-md text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary" />
+                                <div class="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
+                                    <button type="button"
+                                            id="btnSaveEditGroup_${g.id}"
+                                            onclick="saveEditStockGroupRow(${g.id})"
+                                            class="h-9 sm:h-8 px-3 bg-primary hover:bg-primary/90 disabled:opacity-75 disabled:cursor-wait text-white rounded-md text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
+                                        <span>บันทึก</span>
+                                    </button>
+                                    <button type="button"
+                                            id="btnCancelEditGroup_${g.id}"
+                                            onclick="cancelEditStockGroupRow()"
+                                            class="h-9 sm:h-8 px-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 rounded-md text-xs font-medium transition-colors cursor-pointer shrink-0">
+                                        ยกเลิก
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const highlightClass = highlightGroupId === g.id ? 'stock-success-flash' : '';
+                return `
+                    <div class="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors ${highlightClass}" data-group-row-id="${g.id}">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${hex}; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);"></span>
+                            <span class="text-sm font-semibold text-slate-800 truncate">${safeName}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 shrink-0">${g.itemCount} รายการ</span>
+                            ${g.isProtected ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">ค่าเริ่มต้น</span>' : ''}
+                        </div>
+                        ${!g.isProtected ? `
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button"
+                                        id="btnEditGroup_${g.id}"
+                                        onclick="startEditStockGroupRow(${g.id})"
+                                        class="h-8 sm:h-7 px-2.5 bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-600 hover:text-primary border border-slate-200 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                        title="แก้ไขชื่อหมวดหมู่">
+                                    <i data-lucide="pencil" class="w-3 h-3"></i>
+                                    <span>แก้ไข</span>
+                                </button>
+                                <button type="button"
+                                        id="btnDeleteGroup_${g.id}"
+                                        onclick="confirmDeleteStockGroup(${g.id})"
+                                        class="h-8 sm:h-7 w-8 sm:w-7 bg-white hover:bg-red-50 disabled:opacity-75 disabled:cursor-wait text-slate-400 hover:text-red-600 border border-slate-200 hover:border-red-200 rounded-md text-xs font-medium inline-flex items-center justify-center transition-colors cursor-pointer"
+                                        title="ลบหมวดหมู่นี้">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+
+            if (highlightGroupId) {
+                const newRow = listEl.querySelector(`[data-group-row-id="${highlightGroupId}"]`);
+                if (newRow) {
+                    newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        }
+
+        async function submitAddStockGroup(e) {
+            if (e) e.preventDefault();
+            hideManageGroupsError();
+            const input = document.getElementById('newStockGroupNameInput');
+            const btn = document.getElementById('btnAddStockGroup');
+            const name = (input?.value || '').trim();
+
+            if (!name) {
+                showManageGroupsError('กรุณากรอกชื่อหมวดหมู่ก่อนกดเพิ่ม');
+                input?.focus();
+                return;
+            }
+
+            const originalBtnHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<span class="inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0"></span><span>กำลังเพิ่ม...</span>`;
+            }
+            if (input) input.disabled = true;
+
+            try {
+                const resp = await fetch('/Stock/AddStockGroup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    hasStockGroupChanges = true;
+                    if (input) input.value = '';
+
+                    // อัปเดตลิสต์ใน Modal ทันทีจากผลลัพธ์ API ไม่ต้องรอโหลด Skeleton ซ้ำ
+                    if (data.group) {
+                        const protectedIdx = manageGroupsCache.findIndex(g => g.isProtected);
+                        if (protectedIdx >= 0) {
+                            manageGroupsCache.splice(protectedIdx, 0, data.group);
+                        } else {
+                            manageGroupsCache.push(data.group);
+                        }
+                        renderManageGroupsList(data.group.id);
+                    } else {
+                        await loadManageGroupsList();
+                    }
+                } else {
+                    showManageGroupsError(data.message || 'ไม่สามารถเพิ่มหมวดหมู่ได้');
+                }
+            } catch (err) {
+                console.error('submitAddStockGroup error:', err);
+                showManageGroupsError('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalBtnHtml;
+                }
+                if (input) {
+                    input.disabled = false;
+                    input.focus();
+                }
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        }
+
+        function startEditStockGroupRow(id) {
+            const target = manageGroupsCache.find(g => g.id === id);
+            if (!target || target.isProtected) return;
+            hideManageGroupsError();
+            editingStockGroupId = id;
+            editingStockGroupName = target.name || '';
+            renderManageGroupsList();
+            setTimeout(() => {
+                const inp = document.getElementById(`editGroupNameInput_${id}`);
+                if (inp) {
+                    inp.focus();
+                    inp.select();
+                }
+            }, 30);
+        }
+
+        function cancelEditStockGroupRow() {
+            editingStockGroupId = null;
+            hideManageGroupsError();
+            renderManageGroupsList();
+        }
+
+        async function saveEditStockGroupRow(id) {
+            hideManageGroupsError();
+            const inp = document.getElementById(`editGroupNameInput_${id}`);
+            const saveBtn = document.getElementById(`btnSaveEditGroup_${id}`);
+            const cancelBtn = document.getElementById(`btnCancelEditGroup_${id}`);
+            const newName = (inp?.value || '').trim();
+            if (!newName) {
+                showManageGroupsError('กรุณาระบุชื่อหมวดหมู่');
+                inp?.focus();
+                return;
+            }
+
+            const origSaveHtml = saveBtn ? saveBtn.innerHTML : 'บันทึก';
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = `<span class="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0"></span><span>กำลังบันทึก...</span>`;
+            }
+            if (cancelBtn) cancelBtn.disabled = true;
+            if (inp) inp.disabled = true;
+
+            try {
+                const resp = await fetch('/Stock/UpdateStockGroup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: id, name: newName })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    hasStockGroupChanges = true;
+                    editingStockGroupId = null;
+
+                    const idx = manageGroupsCache.findIndex(g => g.id === id);
+                    if (idx >= 0 && data.group) {
+                        manageGroupsCache[idx] = {
+                            ...manageGroupsCache[idx],
+                            name: data.group.name
+                        };
+                        renderManageGroupsList(id);
+                    } else {
+                        await loadManageGroupsList();
+                    }
+                } else {
+                    showManageGroupsError(data.message || 'ไม่สามารถบันทึกการแก้ไขได้');
+                    if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origSaveHtml; }
+                    if (cancelBtn) cancelBtn.disabled = false;
+                    if (inp) inp.disabled = false;
+                }
+            } catch (err) {
+                console.error('saveEditStockGroupRow error:', err);
+                showManageGroupsError('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้');
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origSaveHtml; }
+                if (cancelBtn) cancelBtn.disabled = false;
+                if (inp) inp.disabled = false;
+            }
+        }
+
+        async function executeDeleteStockGroupDirect(id) {
+            const delBtn = document.getElementById(`btnDeleteGroup_${id}`);
+            const editBtn = document.getElementById(`btnEditGroup_${id}`);
+            const origDelHtml = delBtn ? delBtn.innerHTML : '';
+
+            if (delBtn) {
+                delBtn.disabled = true;
+                delBtn.innerHTML = `<span class="inline-block w-3.5 h-3.5 border-2 border-red-500 border-t-transparent rounded-full animate-spin shrink-0"></span>`;
+            }
+            if (editBtn) editBtn.disabled = true;
+
+            try {
+                const resp = await fetch('/Stock/DeleteStockGroup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: id })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    hasStockGroupChanges = true;
+                    if (editingStockGroupId === id) editingStockGroupId = null;
+                    manageGroupsCache = manageGroupsCache.filter(g => g.id !== id);
+                    renderManageGroupsList();
+                } else {
+                    showManageGroupsError(data.message || 'ไม่สามารถลบหมวดหมู่ได้');
+                    if (delBtn) { delBtn.disabled = false; delBtn.innerHTML = origDelHtml; }
+                    if (editBtn) editBtn.disabled = false;
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                }
+            } catch (err) {
+                console.error('executeDeleteStockGroupDirect error:', err);
+                showManageGroupsError('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้');
+                if (delBtn) { delBtn.disabled = false; delBtn.innerHTML = origDelHtml; }
+                if (editBtn) editBtn.disabled = false;
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        }
+
+        async function confirmDeleteStockGroup(id) {
+            const target = manageGroupsCache.find(g => g.id === id);
+            if (!target || target.isProtected) return;
+            hideManageGroupsError();
+
+            // หมวดหมู่ที่ยังไม่มีสินค้า: ลบพร้อมแสดง loading ในปุ่มลบโดยตรง (ไม่ต้องเด้ง Popup)
+            if ((target.itemCount || 0) === 0) {
+                await executeDeleteStockGroupDirect(id);
+                return;
+            }
+
+            // หมวดหมู่ที่มีสินค้าอยู่ภายใน: ยืนยันก่อนย้ายสินค้าไป "เบ็ดเตล็ด" พร้อมแสดง loading ในปุ่มยืนยัน
+            const safeName = escapeGroupHtml(target.name);
+            const result = await Swal.fire({
+                title: `ลบหมวดหมู่ "${safeName}"?`,
+                html: `<span class="text-xs text-amber-700 block">หมวดนี้มีสินค้าอยู่ <b>${target.itemCount} รายการ</b> ระบบจะย้ายสินค้าทั้งหมดไปไว้ในหมวด <b>เบ็ดเตล็ด</b> ให้อัตโนมัติ</span>`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'ลบและย้ายสินค้า',
+                cancelButtonText: 'ยกเลิก',
+                showLoaderOnConfirm: true,
+                allowOutsideClick: () => !Swal.isLoading(),
+                preConfirm: async () => {
+                    try {
+                        const resp = await fetch('/Stock/DeleteStockGroup', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: id })
+                        });
+                        const data = await resp.json();
+                        if (!data.success) {
+                            Swal.showValidationMessage(data.message || 'ไม่สามารถลบหมวดหมู่ได้');
+                            return false;
+                        }
+                        return data;
+                    } catch (err) {
+                        Swal.showValidationMessage('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้');
+                        return false;
+                    }
+                }
+            });
+
+            if (result.isConfirmed && result.value) {
+                const data = result.value;
+                hasStockGroupChanges = true;
+                if (editingStockGroupId === id) editingStockGroupId = null;
+
+                const movedCount = data.movedItemCount || 0;
+                manageGroupsCache = manageGroupsCache.filter(g => g.id !== id);
+                let miscGroupId = null;
+                if (movedCount > 0) {
+                    const miscGroup = manageGroupsCache.find(g => g.isProtected || g.name === 'เบ็ดเตล็ด');
+                    if (miscGroup) {
+                        miscGroup.itemCount = (miscGroup.itemCount || 0) + movedCount;
+                        miscGroupId = miscGroup.id;
+                    }
+                }
+                renderManageGroupsList(miscGroupId);
+            }
+        }
+
+        // =========================================================================
+        // Horizontal Category Ribbon Controls (Mobile Touch + iPad + PC Mouse/Wheel/Arrows)
+        // =========================================================================
+        let ribbonWheelAnimId = null;
+        let ribbonWheelTarget = 0;
+
+        function cancelRibbonWheelAnim() {
+            if (ribbonWheelAnimId) {
+                cancelAnimationFrame(ribbonWheelAnimId);
+                ribbonWheelAnimId = null;
+            }
+        }
+
+        function scrollCategoryRibbon(deltaPx) {
+            const ribbon = document.getElementById('mainCategoryRibbon');
+            if (!ribbon) return;
+            cancelRibbonWheelAnim();
+            ribbon.scrollBy({ left: deltaPx, behavior: 'smooth' });
+        }
+
+        function updateCategoryRibbonScrollUI() {
+            const ribbon = document.getElementById('mainCategoryRibbon');
+            const fadeLeft = document.getElementById('ribbonFadeLeft');
+            const fadeRight = document.getElementById('ribbonFadeRight');
+            if (!ribbon) return;
+
+            const maxScroll = ribbon.scrollWidth - ribbon.clientWidth;
+            const hasOverflow = maxScroll > 4;
+            ribbon.classList.toggle('is-scrollable', hasOverflow);
+
+            if (fadeLeft) {
+                fadeLeft.classList.toggle('is-visible', hasOverflow && ribbon.scrollLeft > 4);
+            }
+            if (fadeRight) {
+                fadeRight.classList.toggle('is-visible', hasOverflow && ribbon.scrollLeft < maxScroll - 4);
+            }
+        }
+
+        function initCategoryRibbonScroll() {
+            const ribbon = document.getElementById('mainCategoryRibbon');
+            if (!ribbon) return;
+
+            let rafId = null;
+            const scheduleUpdate = () => {
+                if (rafId) return;
+                rafId = requestAnimationFrame(() => {
+                    rafId = null;
+                    updateCategoryRibbonScrollUI();
+                });
+            };
+
+            ribbon.addEventListener('scroll', scheduleUpdate, { passive: true });
+            window.addEventListener('resize', scheduleUpdate, { passive: true });
+
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(scheduleUpdate);
+                ro.observe(ribbon);
+            }
+
+            // PC Mouse Wheel -> Controlled, smooth horizontal scroll (prevents overshooting/too-fast jumps)
+            const stepWheelAnimation = () => {
+                const diff = ribbonWheelTarget - ribbon.scrollLeft;
+                if (Math.abs(diff) <= 0.75) {
+                    ribbon.scrollLeft = ribbonWheelTarget;
+                    ribbonWheelAnimId = null;
+                    scheduleUpdate();
+                    return;
+                }
+                ribbon.scrollLeft += diff * 0.22;
+                scheduleUpdate();
+                ribbonWheelAnimId = requestAnimationFrame(stepWheelAnimation);
+            };
+
+            ribbon.addEventListener('wheel', function(e) {
+                const maxScroll = ribbon.scrollWidth - ribbon.clientWidth;
+                if (maxScroll <= 4) return;
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                    e.preventDefault();
+                    let rawDelta = e.deltaY;
+                    if (e.deltaMode === 1) rawDelta *= 16;
+                    else if (e.deltaMode === 2) rawDelta *= 120;
+
+                    // Damp mouse-wheel notch speed (cap each tick to ±56px) so PC scrolling feels steady
+                    const dampedStep = Math.sign(rawDelta) * Math.min(Math.abs(rawDelta) * 0.45, 56);
+                    const basePos = ribbonWheelAnimId ? ribbonWheelTarget : ribbon.scrollLeft;
+                    ribbonWheelTarget = Math.max(0, Math.min(maxScroll, basePos + dampedStep));
+
+                    if (!ribbonWheelAnimId) {
+                        ribbonWheelAnimId = requestAnimationFrame(stepWheelAnimation);
+                    }
+                }
+            }, { passive: false });
+
+            // Cancel PC wheel interpolation immediately on touch scroll
+            ribbon.addEventListener('touchstart', cancelRibbonWheelAnim, { passive: true });
+
+            // PC Mouse Click-and-Drag to scroll (1:1 cursor tracking without smooth-scroll lag)
+            let isPointerDown = false;
+            let hasDragged = false;
+            let startX = 0;
+            let startScrollLeft = 0;
+
+            ribbon.addEventListener('mousedown', function(e) {
+                if (e.button !== 0 || ribbon.scrollWidth <= ribbon.clientWidth + 4) return;
+                cancelRibbonWheelAnim();
+                isPointerDown = true;
+                hasDragged = false;
+                startX = e.pageX;
+                startScrollLeft = ribbon.scrollLeft;
+            });
+
+            window.addEventListener('mousemove', function(e) {
+                if (!isPointerDown) return;
+                const dx = e.pageX - startX;
+                if (!hasDragged && Math.abs(dx) > 5) {
+                    hasDragged = true;
+                    ribbon.classList.add('is-dragging');
+                }
+                if (hasDragged) {
+                    e.preventDefault();
+                    ribbon.scrollLeft = startScrollLeft - dx;
+                }
+            });
+
+            window.addEventListener('mouseup', function() {
+                if (!isPointerDown) return;
+                isPointerDown = false;
+                ribbon.classList.remove('is-dragging');
+                if (hasDragged) {
+                    // Suppress accidental click right after dragging
+                    const swallowClick = (evt) => {
+                        evt.preventDefault();
+                        evt.stopPropagation();
+                    };
+                    ribbon.addEventListener('click', swallowClick, { capture: true, once: true });
+                    setTimeout(() => ribbon.removeEventListener('click', swallowClick, { capture: true }), 50);
+                }
+            });
+
+            scheduleUpdate();
+        }
 
         document.addEventListener('DOMContentLoaded', function() {
             if (typeof lucide !== 'undefined') {
@@ -1339,6 +2166,9 @@
 
             // โหลดจำนวนรายการรอรับจริงทันทีตอนเปิดหน้า
             refreshPendingBadgeCount();
+
+            // เปิดระบบเลื่อนแถบหมวดหมู่แนวนอน (รองรับ Mobile Touch, iPad และ PC Wheel/Drag/Arrows)
+            initCategoryRibbonScroll();
 
             // ตรวจสอบ query param autoOpenReceive เพื่อเปิด Modal ตรวจรับของทันทีเมื่อสลับมาจาก Monthly Cost
             const urlParams = new URLSearchParams(window.location.search);
@@ -1971,13 +2801,13 @@
             input.focus();
         }
 
-        function populateSubGroupDropdowns(groupName, countText, dotClass) {
+        function populateSubGroupDropdowns(groupName, countText, dotColor) {
             currentSelectedSubGroup = 'ALL';
             const desktopContainer = document.getElementById('desktopSubGroupContainer');
             const desktopSelect = document.getElementById('desktopSubGroupSelect');
             const mobileFocusedRibbon = document.getElementById('mobileFocusedRibbon');
             const mobileSelect = document.getElementById('mobileSubGroupSelect');
-            const mainRibbon = document.getElementById('mainCategoryRibbon');
+            const mainRibbon = document.getElementById('mainCategoryRibbonWrapper') || document.getElementById('mainCategoryRibbon');
             const mobileName = document.getElementById('mobileActiveGroupName');
             const mobileCount = document.getElementById('mobileActiveGroupCount');
             const mobileDot = document.getElementById('mobileActiveGroupDot');
@@ -1996,6 +2826,7 @@
                 }
                 if (mainRibbon) {
                     mainRibbon.classList.remove('hidden');
+                    updateCategoryRibbonScrollUI();
                 }
                 return;
             }
@@ -2023,8 +2854,9 @@
             }
             if (mobileName) mobileName.textContent = groupName;
             if (mobileCount) mobileCount.textContent = countText || '';
-            if (mobileDot && dotClass) {
-                mobileDot.className = 'w-1.5 h-1.5 rounded-full shrink-0 ' + dotClass;
+            if (mobileDot && dotColor) {
+                mobileDot.className = 'w-2 h-2 rounded-full shrink-0';
+                mobileDot.style.backgroundColor = dotColor;
             }
 
             if (mobileFocusedRibbon) {
@@ -2057,8 +2889,7 @@
 
         function getStandardGroup(group, name) {
             const g = (group || '').trim();
-            const standard = ['วงแหวน', 'ตัวครอบ', 'ตุ๊กตา', 'แกนเฟือง', 'เฟืองขับ/ท้าย', 'ซุปเปอร์ลีน', 'พูลเลย์/สายพาน', 'เบ็ดเตล็ด'];
-            if (standard.includes(g)) return g;
+            if (g) return g;
             const n = (name || '').trim();
             if (/^(ตุ๊กตา|ตุ๊กเพลา)/.test(n)) return 'ตุ๊กตา';
             if (/^(ตัวครอบ|ต้วครอบ)/.test(n)) return 'ตัวครอบ';
@@ -2067,13 +2898,6 @@
             if (/^(แกนเฟือง|เพลาเฟือง)/.test(n)) return 'แกนเฟือง';
             if (/(ซุปเปอร์ลีน|ชุบเปอร์ลีน|ชุเปอร์ลีน)/.test(n)) return 'ซุปเปอร์ลีน';
             if (/^(เฟือง|เฟีอง|เฟิอง)/.test(n)) return 'เฟืองขับ/ท้าย';
-            if (g.includes('ตุ๊กตา')) return 'ตุ๊กตา';
-            if (g.includes('วงแหวน')) return 'วงแหวน';
-            if (g.includes('ตัวครอบ')) return 'ตัวครอบ';
-            if (g.includes('แกนเฟือง')) return 'แกนเฟือง';
-            if (g.includes('ซุปเปอร์ลีน')) return 'ซุปเปอร์ลีน';
-            if (g.includes('พูลเลย์') || g.includes('สายพาน')) return 'พูลเลย์/สายพาน';
-            if (g.includes('เฟือง')) return 'เฟืองขับ/ท้าย';
             return 'เบ็ดเตล็ด';
         }
 
@@ -2096,8 +2920,8 @@
                 const cardName = (card.querySelector('.stock-card-title')?.textContent || '').trim();
                 const cardGroup = getStandardGroup(rawGroup, cardName);
 
-                // 1. Group match
-                const matchesGroup = (currentSelectedGroup === 'ALL') || (cardGroup === currentSelectedGroup);
+                // 1. Group match (case-insensitive to support custom dynamic StockGroups)
+                const matchesGroup = (currentSelectedGroup === 'ALL') || (cardGroup.toLowerCase() === currentSelectedGroup.toLowerCase());
 
                 // 2. Sub-group match
                 let matchesSubGroup = true;
@@ -2144,57 +2968,20 @@
             if (currentSelectedGroup === groupName) return;
             currentSelectedGroup = groupName;
 
-            // รีเซ็ตทุกปุ่มบน Chips Ribbon กลับสู่สถานะ Idle
+            // รีเซ็ตทุกปุ่มบน Chips Ribbon กลับสู่สถานะ Idle แล้วเปิด Active ให้ปุ่มที่เลือก
             const chips = document.querySelectorAll('.category-chip');
             for (let i = 0; i < chips.length; i++) {
-                const chip = chips[i];
-                if (chip === btnElement) continue;
-
-                chip.classList.remove('active-chip');
-                const idleClass = chip.getAttribute('data-idle-class');
-                const activeClass = chip.getAttribute('data-active-class');
-                if (activeClass) {
-                    const actArr = activeClass.split(' ');
-                    for (let j = 0; j < actArr.length; j++) if (actArr[j]) chip.classList.remove(actArr[j]);
-                }
-                if (idleClass) {
-                    const idlArr = idleClass.split(' ');
-                    for (let j = 0; j < idlArr.length; j++) if (idlArr[j]) chip.classList.add(idlArr[j]);
-                }
-
-                const countBadge = chip.querySelector('.chip-count');
-                if (countBadge) {
-                    countBadge.className = 'chip-count px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-500 shrink-0';
-                }
+                chips[i].classList.toggle('active-chip', chips[i] === btnElement);
             }
-
-            // ใส่ Style Active ให้ปุ่มที่ถูกเลือก (มีแค่กรอบเด่นชัด ไม่มีพื้นหลังทึบ)
-            if (btnElement) {
-                btnElement.classList.add('active-chip');
-                const idleClass = btnElement.getAttribute('data-idle-class');
-                const activeClass = btnElement.getAttribute('data-active-class');
-                if (idleClass) {
-                    const idlArr = idleClass.split(' ');
-                    for (let j = 0; j < idlArr.length; j++) if (idlArr[j]) btnElement.classList.remove(idlArr[j]);
-                }
-                if (activeClass) {
-                    const actArr = activeClass.split(' ');
-                    for (let j = 0; j < actArr.length; j++) if (actArr[j]) btnElement.classList.add(actArr[j]);
-                }
-
-                const countBadge = btnElement.querySelector('.chip-count');
-                if (countBadge) {
-                    const badgeActive = btnElement.getAttribute('data-badge-active') || 'bg-slate-100 text-slate-900 font-bold';
-                    countBadge.className = 'chip-count px-1.5 py-0.5 rounded-full text-[10px] shrink-0 ' + badgeActive;
-                }
+            if (btnElement && typeof btnElement.scrollIntoView === 'function') {
+                btnElement.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
             }
 
             // อัปเดต Dropdown กลุ่มย่อยสำหรับ Desktop และ Mobile
             const countText = btnElement ? (btnElement.querySelector('.chip-count')?.textContent || '').trim() : '';
-            const dotEl = btnElement ? btnElement.querySelector('.rounded-full') : null;
-            const dotClass = dotEl ? dotEl.className.replace('w-1.5', '').replace('h-1.5', '').replace('rounded-full', '').replace('shrink-0', '').trim() : '';
+            const dotColor = btnElement ? (btnElement.getAttribute('data-dot-color') || '#2563eb') : '#2563eb';
 
-            populateSubGroupDropdowns(groupName, countText, dotClass);
+            populateSubGroupDropdowns(groupName, countText, dotColor);
 
             applyStockFilter();
         }
@@ -2317,7 +3104,18 @@
             document.getElementById('editItemId').value = dataset.id || '';
             document.getElementById('editProductCode').value = code;
             document.getElementById('editProductName').value = dataset.name || '';
-            document.getElementById('editStockGroup').value = dataset.group || 'เบ็ดเตล็ด';
+            const editGroupSelect = document.getElementById('editStockGroup');
+            const targetGroup = (dataset.group || 'เบ็ดเตล็ด').trim();
+            if (editGroupSelect) {
+                const hasOpt = Array.from(editGroupSelect.options).some(o => o.value === targetGroup);
+                if (!hasOpt && targetGroup) {
+                    const extraOpt = document.createElement('option');
+                    extraOpt.value = targetGroup;
+                    extraOpt.textContent = targetGroup;
+                    editGroupSelect.appendChild(extraOpt);
+                }
+                editGroupSelect.value = targetGroup;
+            }
             document.getElementById('editCategory').value = dataset.category || 'อะไหล่';
             document.getElementById('editMinStock').value = dataset.min && dataset.min !== '0' ? parseFloat(dataset.min) : '';
             document.getElementById('editMaxStock').value = dataset.max && dataset.max !== '0' ? parseFloat(dataset.max) : '';

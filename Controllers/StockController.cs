@@ -314,6 +314,31 @@ namespace CostFlow.Controllers
         public async Task<IActionResult> Index()
         {
             var stockItems = await _context.StockItems.ToListAsync();
+            var stockGroups = await _context.StockGroups
+                .OrderBy(g => g.IsProtected)
+                .ThenBy(g => g.DisplayOrder)
+                .ThenBy(g => g.Id)
+                .ToListAsync();
+
+            // กันพลาด: หากตาราง StockGroups ว่าง หรือมีชื่อกลุ่มค้างอยู่ใน StockItems ที่ยังไม่อยู่ในตาราง
+            var knownNames = new HashSet<string>(stockGroups.Select(g => g.Name.Trim()), StringComparer.OrdinalIgnoreCase);
+            foreach (var rawGrp in stockItems.Select(i => (i.StockGroup ?? "").Trim()).Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (!knownNames.Contains(rawGrp))
+                {
+                    stockGroups.Insert(Math.Max(0, stockGroups.Count - 1), new StockGroupItem
+                    {
+                        Id = 0,
+                        Name = rawGrp,
+                        ColorKey = "slate",
+                        DisplayOrder = 500,
+                        IsProtected = false
+                    });
+                    knownNames.Add(rawGrp);
+                }
+            }
+
+            ViewBag.StockGroups = stockGroups;
 
             try
             {
@@ -980,6 +1005,369 @@ namespace CostFlow.Controllers
                 message = $"ปรับยอดสินค้า {item.ProductName} เป็น {item.Quantity:N0} ชิ้น เรียบร้อยแล้ว"
             });
         }
+
+        // =========================================================================
+        // ระบบจัดการหมวดหมู่ / กลุ่มอะไหล่ (Dynamic StockGroups CRUD)
+        // =========================================================================
+        private static readonly HashSet<string> ValidGroupColorKeys = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "blue", "teal", "amber", "indigo", "purple", "emerald", "rose", "orange", "cyan", "slate"
+        };
+
+        private static readonly string[] AutoRandomColorPalette = new[]
+        {
+            "#2563eb", // blue
+            "#0d9488", // teal
+            "#d97706", // amber
+            "#4f46e5", // indigo
+            "#9333ea", // purple
+            "#059669", // emerald
+            "#e11d48", // rose
+            "#ea580c", // orange
+            "#0891b2", // cyan
+            "#db2777", // pink
+            "#65a30d", // lime
+            "#7c3aed", // violet
+            "#0284c7", // sky
+            "#c2410c", // rust
+            "#0f766e", // deep teal
+            "#b45309"  // ochre
+        };
+
+        private static string ResolveColorToHex(string? colorKey)
+        {
+            var key = (colorKey ?? "").Trim().ToLowerInvariant();
+            if (System.Text.RegularExpressions.Regex.IsMatch(key, "^#[0-9a-f]{6}$"))
+                return key;
+            return key switch
+            {
+                "blue" => "#2563eb",
+                "teal" => "#0d9488",
+                "amber" => "#d97706",
+                "indigo" => "#4f46e5",
+                "purple" => "#9333ea",
+                "emerald" => "#059669",
+                "rose" => "#e11d48",
+                "orange" => "#ea580c",
+                "cyan" => "#0891b2",
+                "slate" => "#475569",
+                _ => "#475569"
+            };
+        }
+
+        private static string PickRandomDistinctColor(IEnumerable<StockGroupItem> existingGroups)
+        {
+            var groupList = existingGroups.ToList();
+            var usedHexes = new HashSet<string>(
+                groupList.Select(g => ResolveColorToHex(g.ColorKey)),
+                StringComparer.OrdinalIgnoreCase);
+
+            var unused = AutoRandomColorPalette.Where(c => !usedHexes.Contains(c)).ToList();
+            if (unused.Count > 0)
+            {
+                return unused[Random.Shared.Next(unused.Count)];
+            }
+
+            // หากใช้ครบทุกสีแล้ว ให้สุ่มจากชุดสีโดยไม่ซ้ำกับหมวดล่าสุดที่เพิ่งสร้าง
+            var lastColor = groupList
+                .Where(g => !g.IsProtected)
+                .OrderByDescending(g => g.Id)
+                .Select(g => ResolveColorToHex(g.ColorKey))
+                .FirstOrDefault();
+
+            var pool = AutoRandomColorPalette
+                .Where(c => !string.Equals(c, lastColor, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            return pool.Count > 0
+                ? pool[Random.Shared.Next(pool.Count)]
+                : AutoRandomColorPalette[Random.Shared.Next(AutoRandomColorPalette.Length)];
+        }
+
+        private static string NormalizeColorKey(string? colorKey, string fallback = "#2563eb")
+        {
+            var key = (colorKey ?? "").Trim().ToLowerInvariant();
+            if (ValidGroupColorKeys.Contains(key))
+            {
+                return key;
+            }
+            if (System.Text.RegularExpressions.Regex.IsMatch(key, "^#[0-9a-f]{6}$"))
+            {
+                return key;
+            }
+            return fallback;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetStockGroups()
+        {
+            var groups = await _context.StockGroups
+                .AsNoTracking()
+                .OrderBy(g => g.IsProtected)
+                .ThenBy(g => g.DisplayOrder)
+                .ThenBy(g => g.Id)
+                .ToListAsync();
+
+            var itemGroups = await _context.StockItems
+                .AsNoTracking()
+                .Select(s => s.StockGroup)
+                .ToListAsync();
+
+            var countMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in itemGroups)
+            {
+                var key = string.IsNullOrWhiteSpace(raw) ? "เบ็ดเตล็ด" : raw.Trim();
+                countMap[key] = countMap.TryGetValue(key, out var c) ? c + 1 : 1;
+            }
+
+            var result = groups.Select(g => new
+            {
+                id = g.Id,
+                name = g.Name,
+                colorKey = NormalizeColorKey(g.ColorKey, "slate"),
+                displayOrder = g.DisplayOrder,
+                isProtected = g.IsProtected,
+                itemCount = countMap.TryGetValue(g.Name, out var cnt) ? cnt : 0
+            }).ToList();
+
+            return Json(new { success = true, groups = result });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddStockGroup([FromBody] AddStockGroupDto dto)
+        {
+            if (!IsAdminUser())
+            {
+                return Json(new { success = false, message = "คุณไม่มีสิทธิ์จัดการหมวดหมู่สินค้า" });
+            }
+
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Name))
+            {
+                return Json(new { success = false, message = "กรุณาระบุชื่อหมวดหมู่" });
+            }
+
+            var trimmedName = dto.Name.Trim();
+            if (trimmedName.Length > 100)
+            {
+                return Json(new { success = false, message = "ชื่อหมวดหมู่ต้องยาวไม่เกิน 100 ตัวอักษร" });
+            }
+
+            if (trimmedName.Equals("ALL", StringComparison.OrdinalIgnoreCase) || trimmedName.Equals("ทั้งหมด", StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(new { success = false, message = "ไม่สามารถใช้ชื่อหมวดหมู่นี้ได้ กรุณาใช้ชื่ออื่น" });
+            }
+
+            var allGroups = await _context.StockGroups.ToListAsync();
+            if (allGroups.Any(g => string.Equals(g.Name.Trim(), trimmedName, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Json(new { success = false, message = $"หมวดหมู่ '{trimmedName}' มีอยู่ในระบบแล้ว" });
+            }
+
+            var maxOrder = allGroups.Where(g => !g.IsProtected).Select(g => g.DisplayOrder).DefaultIfEmpty(0).Max();
+            var now = DateTime.UtcNow;
+
+            var assignedColor = PickRandomDistinctColor(allGroups);
+
+            var newGroup = new StockGroupItem
+            {
+                Name = trimmedName,
+                ColorKey = assignedColor,
+                DisplayOrder = maxOrder + 1,
+                IsProtected = false,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            _context.StockGroups.Add(newGroup);
+            await _context.SaveChangesAsync();
+
+            return Json(new
+            {
+                success = true,
+                message = $"เพิ่มหมวดหมู่ '{newGroup.Name}' เรียบร้อยแล้ว",
+                group = new
+                {
+                    id = newGroup.Id,
+                    name = newGroup.Name,
+                    colorKey = newGroup.ColorKey,
+                    displayOrder = newGroup.DisplayOrder,
+                    isProtected = newGroup.IsProtected,
+                    itemCount = 0
+                }
+            });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateStockGroup([FromBody] UpdateStockGroupDto dto)
+        {
+            if (!IsAdminUser())
+            {
+                return Json(new { success = false, message = "คุณไม่มีสิทธิ์จัดการหมวดหมู่สินค้า" });
+            }
+
+            if (dto == null || dto.Id <= 0)
+            {
+                return Json(new { success = false, message = "ไม่พบรหัสหมวดหมู่ที่ต้องการแก้ไข" });
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.Name))
+            {
+                return Json(new { success = false, message = "กรุณาระบุชื่อหมวดหมู่" });
+            }
+
+            var trimmedName = dto.Name.Trim();
+            if (trimmedName.Length > 100)
+            {
+                return Json(new { success = false, message = "ชื่อหมวดหมู่ต้องยาวไม่เกิน 100 ตัวอักษร" });
+            }
+
+            if (trimmedName.Equals("ALL", StringComparison.OrdinalIgnoreCase) || trimmedName.Equals("ทั้งหมด", StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(new { success = false, message = "ไม่สามารถใช้ชื่อหมวดหมู่นี้ได้ กรุณาใช้ชื่ออื่น" });
+            }
+
+            var group = await _context.StockGroups.FirstOrDefaultAsync(g => g.Id == dto.Id);
+            if (group == null)
+            {
+                return Json(new { success = false, message = "ไม่พบหมวดหมู่ที่ต้องการแก้ไขในระบบ" });
+            }
+
+            var oldName = group.Name.Trim();
+            var isNameChanged = !string.Equals(oldName, trimmedName, StringComparison.Ordinal);
+
+            if (group.IsProtected)
+            {
+                return Json(new { success = false, message = $"ไม่สามารถแก้ไขหมวดหมู่ค่าเริ่มต้น '{oldName}' ได้" });
+            }
+
+            if (!string.Equals(oldName, trimmedName, StringComparison.OrdinalIgnoreCase))
+            {
+                var duplicate = await _context.StockGroups
+                    .Where(g => g.Id != dto.Id)
+                    .Select(g => g.Name)
+                    .ToListAsync();
+                if (duplicate.Any(n => string.Equals(n.Trim(), trimmedName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return Json(new { success = false, message = $"หมวดหมู่ '{trimmedName}' มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น" });
+                }
+            }
+
+            var now = DateTime.UtcNow;
+            group.Name = trimmedName;
+            group.UpdatedAt = now;
+
+            int updatedItemCount = 0;
+            if (isNameChanged)
+            {
+                var allStockItems = await _context.StockItems
+                    .Where(s => s.StockGroup != null)
+                    .ToListAsync();
+                foreach (var item in allStockItems)
+                {
+                    if (string.Equals(item.StockGroup?.Trim(), oldName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        item.StockGroup = trimmedName;
+                        item.UpdatedAt = now;
+                        updatedItemCount++;
+                    }
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            var msg = isNameChanged && updatedItemCount > 0
+                ? $"เปลี่ยนชื่อหมวดหมู่เป็น '{trimmedName}' และอัปเดตสินค้า {updatedItemCount} รายการเรียบร้อยแล้ว"
+                : $"บันทึกการแก้ไขหมวดหมู่ '{trimmedName}' เรียบร้อยแล้ว";
+
+            return Json(new
+            {
+                success = true,
+                message = msg,
+                updatedItemCount = updatedItemCount,
+                group = new
+                {
+                    id = group.Id,
+                    name = group.Name,
+                    colorKey = group.ColorKey,
+                    displayOrder = group.DisplayOrder,
+                    isProtected = group.IsProtected
+                }
+            });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteStockGroup([FromBody] DeleteStockGroupDto dto)
+        {
+            if (!IsAdminUser())
+            {
+                return Json(new { success = false, message = "คุณไม่มีสิทธิ์จัดการหมวดหมู่สินค้า" });
+            }
+
+            if (dto == null || dto.Id <= 0)
+            {
+                return Json(new { success = false, message = "ไม่พบรหัสหมวดหมู่ที่ต้องการลบ" });
+            }
+
+            var group = await _context.StockGroups.FirstOrDefaultAsync(g => g.Id == dto.Id);
+            if (group == null)
+            {
+                return Json(new { success = false, message = "ไม่พบหมวดหมู่ที่ต้องการลบในระบบ" });
+            }
+
+            if (group.IsProtected || string.Equals(group.Name.Trim(), "เบ็ดเตล็ด", StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(new { success = false, message = "ไม่สามารถลบหมวดหมู่ค่าเริ่มต้น 'เบ็ดเตล็ด' ได้" });
+            }
+
+            var groupName = group.Name.Trim();
+            var now = DateTime.UtcNow;
+
+            var allStockItems = await _context.StockItems
+                .Where(s => s.StockGroup != null)
+                .ToListAsync();
+            int movedItemCount = 0;
+            foreach (var item in allStockItems)
+            {
+                if (string.Equals(item.StockGroup?.Trim(), groupName, StringComparison.OrdinalIgnoreCase))
+                {
+                    item.StockGroup = "เบ็ดเตล็ด";
+                    item.UpdatedAt = now;
+                    movedItemCount++;
+                }
+            }
+
+            _context.StockGroups.Remove(group);
+            await _context.SaveChangesAsync();
+
+            var msg = movedItemCount > 0
+                ? $"ลบหมวดหมู่ '{groupName}' เรียบร้อยแล้ว (ย้ายสินค้า {movedItemCount} รายการไปที่ 'เบ็ดเตล็ด')"
+                : $"ลบหมวดหมู่ '{groupName}' เรียบร้อยแล้ว";
+
+            return Json(new
+            {
+                success = true,
+                message = msg,
+                movedItemCount = movedItemCount
+            });
+        }
+    }
+
+    public class AddStockGroupDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? ColorKey { get; set; }
+    }
+
+    public class UpdateStockGroupDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? ColorKey { get; set; }
+    }
+
+    public class DeleteStockGroupDto
+    {
+        public int Id { get; set; }
     }
 
     public class QuickUpdateQuantityDto
